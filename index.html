@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Number Stars">
-<meta name="app-version" content="2026.11.27b">
+<meta name="app-version" content="2026.11.27c">
 <meta name="theme-color" content="#bfe9ff">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -169,6 +169,11 @@ h2{font-size:clamp(22px,4vw,32px);margin:8px 0}
 .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px}
 .album div{aspect-ratio:1;background:#fff;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:44px;box-shadow:0 4px 0 rgba(43,35,80,.08);position:relative}
 .album div.no{background:#ece8f7;filter:grayscale(1);opacity:.35}
+.btabs{display:flex;gap:8px;justify-content:center;margin:4px 0 14px}
+.btabs button{background:#fff;border-radius:999px;padding:10px 18px;font-weight:800;font-size:18px;box-shadow:0 3px 0 rgba(43,35,80,.08)}
+.btabs button.on{background:var(--purple);color:#fff}
+.brow.tap{cursor:pointer}.brow.tap:active{transform:translateY(2px)}
+.brow .prev{font-size:22px;letter-spacing:1px;display:block;margin-top:2px;font-weight:400}
 .apage{background:rgba(255,255,255,.55);border-radius:24px;padding:12px;margin-bottom:14px}
 .apage.done{background:linear-gradient(135deg,#fff6c9,#ffe0f0);box-shadow:0 0 0 3px var(--yellow)}
 .apage h3{margin:0 0 10px;font-size:22px;display:flex;align-items:center;gap:8px}
@@ -295,16 +300,17 @@ table.prog2 td:first-child{font-size:24px;width:34px}
 
 <!-- ALBUM -->
 <section class="screen" id="album"><div class="wrap">
-  <div class="top"><button class="icon" data-go="home">🏠</button><h2 style="flex:1;text-align:center">My sticker book</h2><span class="icon" style="visibility:hidden"></span></div>
+  <div class="top"><button class="icon" id="albumBack">🏠</button><h2 style="flex:1;text-align:center" id="albumTitle">My sticker book</h2><span class="icon" style="visibility:hidden"></span></div>
   <p class="sub" id="albumSub"></p>
   <div id="albumGrid"></div>
 </div></section>
 
 <!-- BOARD -->
 <section class="screen" id="board"><div class="wrap">
-  <div class="top"><button class="icon" id="boardBack">⬅️</button><h2 style="flex:1;text-align:center">Family stars this week</h2><span class="icon" style="visibility:hidden"></span></div>
+  <div class="top"><button class="icon" id="boardBack">⬅️</button><h2 style="flex:1;text-align:center">Family stars</h2><span class="icon" style="visibility:hidden"></span></div>
+  <div class="btabs" id="boardTabs"><button data-btab="stars">⭐ Stars this week</button><button data-btab="stk">📒 Stickers</button></div>
   <div id="boardList"></div>
-  <p class="small" style="text-align:center">Everyone who plays is a star! Resets every Monday.</p>
+  <p class="small" style="text-align:center" id="boardNote"></p>
 </div></section>
 
 <!-- PARENT -->
@@ -1054,17 +1060,31 @@ function renderHome(){
     SKILLS.map(s => { const l = sk(S, s.k).lvl; return '<button class="tile" data-play="' + s.k + '"><span class="em">' + s.em + "</span><b>" + s.name + '</b><span class="lv">' + "⭐".repeat(l) + '<span style="opacity:.25">' + "⭐".repeat(3 - l) + "</span></span></button>"; }).join("");
   checkGoal();
 }
+let VIEW = null, albumReturn = "home";
 function renderAlbum(){
-  const got = STICKERS.filter(x => S.stickers[x]).length;
-  $("#albumSub").textContent = got + " of " + STICKERS.length + " stickers. Finish a game to win one! Fill a page for 3 bonus stars.";
+  const P = VIEW && PL[VIEW] ? PL[VIEW] : S; if (!P){ show("login"); return; }
+  const mine = S && P.id === S.id;
+  $("#albumTitle").textContent = mine ? "My sticker book" : F.roster[P.id].avatar + " " + F.roster[P.id].name + "'s stickers";
+  $("#albumBack").textContent = albumReturn === "board" ? "⬅️" : "🏠";
+  const got = STICKERS.filter(x => P.stickers[x]).length;
+  $("#albumSub").textContent = got + " of " + STICKERS.length + " stickers." + (mine ? " Finish a game to win one! Fill a page for 3 bonus stars." : "");
   $("#albumGrid").innerHTML = PAGES.map(pg => {
-    const have = pg.list.filter(x => S.stickers[x]).length, done = have === pg.list.length;
+    const have = pg.list.filter(x => P.stickers[x]).length, done = have === pg.list.length;
     return '<div class="apage' + (done ? " done" : "") + '"><h3>' + pg.em + " " + pg.name + "<span>" + (done ? "⭐ Complete!" : have + " / " + pg.list.length) + '</span></h3><div class="album">' +
-      pg.list.map(x => S.stickers[x] ? "<div>" + x + (S.stickers[x] > 1 ? "<small>×" + S.stickers[x] + "</small>" : "") + "</div>" : '<div class="no">' + x + "</div>").join("") + "</div></div>";
+      pg.list.map(x => P.stickers[x] ? "<div>" + x + (P.stickers[x] > 1 ? "<small>×" + P.stickers[x] + "</small>" : "") + "</div>" : '<div class="no">' + x + "</div>").join("") + "</div></div>";
   }).join("");
 }
 let boardReturn = "home";
+let btab = "stars";
 function renderBoard(){
+  $$("#boardTabs button").forEach(b => b.classList.toggle("on", b.dataset.btab === btab));
+  if (btab === "stk"){
+    const rows = activeIds().map(id => { const p = PL[id], got = STICKERS.filter(x => p.stickers[x]); return { id, r: F.roster[id], n: got.length, pages: PAGES.filter(pg => pageDone(p, pg)).length, prev: got.slice(-6).reverse().join("") }; }).sort((a, b) => b.n - a.n);
+    $("#boardList").innerHTML = rows.length ? rows.map((x, i) => '<div class="brow tap" data-viewstk="' + x.id + '"><span>' + (x.n > 0 && i === 0 ? "👑" : "📒") + '</span><span class="av">' + esc(x.r.avatar) + '</span><span class="grow">' + esc(x.r.name) + '<span class="small" style="display:block">' + x.pages + " page" + (x.pages === 1 ? "" : "s") + ' complete</span><span class="prev">' + (x.prev || "") + "</span></span><span>" + x.n + " 📒</span></div>").join("") : '<p class="sub">No players yet.</p>';
+    $("#boardNote").textContent = "Tap a name to look at their sticker book!";
+    return;
+  }
+  $("#boardNote").textContent = "Everyone who plays is a star! Resets every Monday.";
   const rows = activeIds().map(id => ({ id, r: F.roster[id], w: weekStars(PL[id]) })).sort((a, b) => b.w - a.w);
   $("#boardList").innerHTML = rows.length ? rows.map((x, i) => '<div class="brow"><span>' + (x.w > 0 && i === 0 ? "👑" : "⭐") + '</span><span class="av">' + esc(x.r.avatar) + '</span><span class="grow">' + esc(x.r.name) + "</span><span>" + x.w + " ⭐</span></div>").join("") : '<p class="sub">No players yet.</p>';
 }
@@ -1188,7 +1208,7 @@ function confetti(n){
 document.addEventListener("click", e => {
   const t = e.target;
   const go = t.closest("[data-go]");
-  if (go){ sfx.tap(); if (go.dataset.go === "board"){ boardReturn = $(".screen.on").id === "login" ? "login" : "home"; if (backend) syncNow().then(() => { if ($("#board").classList.contains("on")) renderBoard(); }); } show(go.dataset.go); return; }
+  if (go){ sfx.tap(); if (go.dataset.go === "album"){ VIEW = null; albumReturn = "home"; } if (go.dataset.go === "board"){ boardReturn = $(".screen.on").id === "login" ? "login" : "home"; if (backend) syncNow().then(() => { if ($("#board").classList.contains("on")) renderBoard(); }); } show(go.dataset.go); return; }
   const pl = t.closest("[data-player]"); if (pl){ login(pl.dataset.player); return; }
   if (t.closest("#addPlayer")){ addPlayerFlow(p => login(p.id)); return; }
   if (t.closest("#addPlayer2")){ addPlayerFlow(p => { PP = p.id; ptab = "kids"; renderParent(); }); return; }
@@ -1211,6 +1231,9 @@ document.addEventListener("click", e => {
   }
   if (t.closest("#muteBtn")){ muted = !muted; lsSet(LS_MUTE, muted ? "1" : null); if (muted) stopSpeech(); renderHome(); return; }
   if (t.closest("#meBtn")){ sfx.tap(); S = null; lsSet(LS_CUR, null); show("login"); return; }
+  const bt = t.closest("[data-btab]"); if (bt){ btab = bt.dataset.btab; sfx.tap(); renderBoard(); return; }
+  const vs = t.closest("[data-viewstk]"); if (vs){ VIEW = vs.dataset.viewstk; albumReturn = "board"; sfx.tap(); show("album"); return; }
+  if (t.closest("#albumBack")){ sfx.tap(); const back = albumReturn; VIEW = null; albumReturn = "home"; show(back === "board" ? "board" : (S ? "home" : "login")); return; }
   if (t.closest("#boardBack")){ show(S && boardReturn === "home" ? "home" : "login"); return; }
   if (t.closest("#toParent1") || t.closest("#toParent2")){ parentGate(() => { ptab = "kids"; show("parent"); }); return; }
   if (t.closest("#parentBack")){ show(S ? "home" : "login"); return; }
