@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Number Stars">
-<meta name="app-version" content="2026.11.18a">
+<meta name="app-version" content="2026.11.27a">
 <meta name="theme-color" content="#bfe9ff">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -541,12 +541,50 @@ async function connectCode(code){
   if (code.length < 20) return "short";
   setCode(code);
   backend = firebaseBackend();
-  let had = false;
-  try { had = !!(await backend.loadFamily()); } catch(e){}
+  let had = false, remoteFam = null;
+  try { const d = await backend.loadFamily(); had = !!d; remoteFam = parseFamilyDoc(d); } catch(e){}
+  const localIds = activeIds();
   const r = await syncNow();
   listen();
   if (r !== "ok") return r;
-  return had ? "loaded" : "new";
+  const merged = remoteFam ? mergeSameNames(localIds, remoteFam) : 0;
+  if (merged){ await flush(); if (!Q) renderAll(); }
+  return had ? (merged ? "merged" : "loaded") : "new";
+}
+/* A player made on this device before connecting, with the same name as a player already
+   saved under the family code, is the same child: add this device's progress into theirs. */
+function mergeSameNames(localIds, remoteFam){
+  const norm = n => String(n || "").trim().toLowerCase();
+  let count = 0;
+  localIds.forEach(lid => {
+    if (remoteFam.roster[lid] || !PL[lid]) return;
+    const rid2 = Object.keys(remoteFam.roster).find(id => id !== lid && !remoteFam.roster[id].deleted && PL[id] && F.roster[id] && !F.roster[id].deleted && norm(F.roster[id].name) === norm(PL[lid].name));
+    if (!rid2) return;
+    mergeProgress(PL[rid2], PL[lid]);
+    F.roster[lid] = Object.assign({}, F.roster[lid], { deleted: true, u: now() });
+    if (S && S.id === lid){ S = PL[rid2]; lsSet(LS_CUR, rid2); }
+    savePlayer(PL[rid2]); count++;
+  });
+  if (count) saveFamily();
+  return count;
+}
+function mergeProgress(a, b){
+  a.stars += b.stars || 0; a.lifetime += b.lifetime || 0; a.rounds += b.rounds || 0;
+  for (const k in b.stickers || {}) a.stickers[k] = (a.stickers[k] || 0) + b.stickers[k];
+  for (const k in b.daily || {}){
+    const x = a.daily[k] || (a.daily[k] = { s: 0, r: 0, a: 0, c: 0 }), y = b.daily[k];
+    x.s += y.s || 0; x.r += y.r || 0; x.a += y.a || 0; x.c += y.c || 0;
+  }
+  for (const k in b.skills || {}){
+    const y = b.skills[k], x = a.skills[k];
+    if (!x){ a.skills[k] = JSON.parse(JSON.stringify(y)); continue; }
+    x.lvl = Math.max(x.lvl, y.lvl); x.lock = x.lock || y.lock;
+    x.a += y.a || 0; x.c += y.c || 0; x.ups += y.ups || 0;
+    x.last = (x.last || []).concat(y.last || []).slice(-20); x.hist = [];
+    for (const m in y.miss || {}) x.miss[m] = (x.miss[m] || 0) + y.miss[m];
+  }
+  a.sessions = (a.sessions || []).concat(b.sessions || []).sort((p, q) => p.t - q.t).slice(-80);
+  a.rewards = (a.rewards || []).concat(b.rewards || []).sort((p, q) => p.t - q.t);
 }
 
 /* ---------- sound + voice ---------- */
@@ -1209,7 +1247,7 @@ document.addEventListener("click", e => {
     const v = $("#codeIn").value;
     connectCode(v).then(r => {
       renderParent();
-      const m = { noconfig: ["⚠️", "Not set up yet", "Online saving needs the Firebase details adding to the app file first."], short: ["⚠️", "That code looks too short", "Paste the full code from your other device."], loaded: ["✅", "Connected", "Progress from your other devices has been loaded."], new: ["✅", "Connected", "This code had nothing saved yet, so this device's progress is now saved to it."], denied: ["⚠️", "Refused", "Firebase refused the connection. Check the rules."], offline: ["⏳", "Offline", "Couldn't reach the internet. It'll try again later."] }[r] || ["⚠️", "Hmm", String(r)];
+      const m = { noconfig: ["⚠️", "Not set up yet", "Online saving needs the Firebase details adding to the app file first."], short: ["⚠️", "That code looks too short", "Paste the full code from your other device."], loaded: ["✅", "Connected", "Progress from your other devices has been loaded."], merged: ["✅", "Connected", "Progress from your other devices has been loaded, and players with the same name have been joined together, keeping all their stars and stickers."], new: ["✅", "Connected", "This code had nothing saved yet, so this device's progress is now saved to it."], denied: ["⚠️", "Refused", "Firebase refused the connection. Check the rules."], offline: ["⏳", "Offline", "Couldn't reach the internet. It'll try again later."] }[r] || ["⚠️", "Hmm", String(r)];
       message(m[0], m[1], m[2], [["OK"]]);
     });
     return;
