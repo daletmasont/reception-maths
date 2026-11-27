@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Number Stars">
-<meta name="app-version" content="2026.11.27a">
+<meta name="app-version" content="2026.11.27b">
 <meta name="theme-color" content="#bfe9ff">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -345,7 +345,13 @@ const PAGES = [
   { em: "🍓", name: "Yummy food", list: "🍓 🍉 🍌 🍎 🍊 🍇 🍒 🍍 🥝 🥕 🌽 🍕 🍔 🍟 🍪 🥨".split(" ") },
   { em: "🚂", name: "Things that go", list: "🚂 🚒 🚜 🚗 🚕 🚌 🚓 🚑 🏎️ 🚲 🛴 🚁 ✈️ ⛵ 🚤 🛻".split(" ") },
   { em: "🌈", name: "Sky & nature", list: "🌈 ☀️ ⭐ 🌸 🌻 🌷 🌹 🍄 🌵 🌳 🍁 ❄️ ⛄ 🔥 ⚡ 🌊".split(" ") },
-  { em: "🎉", name: "Party & treats", list: "🎈 🎁 👑 💎 🍩 🧁 🍭 🍦 🎂 🍫 🍬 🎉 🎀 🧸 🪀 🎨".split(" ") }
+  { em: "🎉", name: "Party & treats", list: "🎈 🎁 👑 💎 🍩 🧁 🍭 🍦 🎂 🍫 🍬 🎉 🎀 🧸 🪀 🎨".split(" ") },
+  { em: "🦝", name: "More animals", list: "🦝 🦦 🦨 🦡 🐇 🦌 🐫 🦙 🐆 🦍 🦧 🐃 🦬 🦫 🐓 🐩".split(" ") },
+  { em: "🏰", name: "Fairy tales", list: "🏰 🧜 🧞 🧝 🐲 🪄 🔮 🗝️ 🪅 🎠 🎡 🎢 🪆 🧩 🎲 🪁".split(" ") },
+  { em: "⚽", name: "Sports & play", list: "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏓 🏸 🥅 🛝 🛹 🪃 🏆 🥇 🎳 🛼".split(" ") },
+  { em: "🎵", name: "Music & art", list: "🎵 🎸 🥁 🎺 🎻 🎹 🪇 🎤 🎧 🖍️ ✏️ 🖌️ 🎭 📚 📷 🔭".split(" ") },
+  { em: "🏠", name: "Around the house", list: "🏠 🛁 🧼 🪥 🛏️ 🪑 🧺 🧦 👕 👟 🧢 ☂️ 🔑 🕰️ 💡 🪴".split(" ") },
+  { em: "🥞", name: "Breakfast & snacks", list: "🥞 🧇 🥐 🍞 🧀 🥚 🍯 🥛 🍿 🥤 🍝 🍜 🍣 🌮 🥪 🍐".split(" ") }
 ];
 const STICKERS = PAGES.flatMap(p => p.list);
 const pageOf = x => PAGES.find(p => p.list.includes(x));
