@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Number Stars">
-<meta name="app-version" content="2026.12.07a">
+<meta name="app-version" content="2026.12.07b">
 <meta name="theme-color" content="#bfe9ff">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -357,7 +357,7 @@ const PAGES = [
   { em: "⚽", name: "Sports & play", list: "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏓 🏸 🥅 🛝 🛹 🪃 🏆 🥇 🎳 🛼".split(" ") },
   { em: "🎵", name: "Music & art", list: "🎵 🎸 🥁 🎺 🎻 🎹 🪇 🎤 🎧 🖍️ ✏️ 🖌️ 🎭 📚 📷 🔭".split(" ") },
   { em: "🏠", name: "Around the house", list: "🏠 🛁 🧼 🪥 🛏️ 🪑 🧺 🧦 👕 👟 🧢 ☂️ 🔑 🕰️ 💡 🪴".split(" ") },
-  { em: "🥞", name: "Breakfast & snacks", list: "🥞 🧇 🥐 🍞 🧀 🥚 🍯 🥛 🍿 🥤 🍝 🍜 🍣 🌮 🥪 🍐".split(" ") },,
+  { em: "🥞", name: "Breakfast & snacks", list: "🥞 🧇 🥐 🍞 🧀 🥚 🍯 🥛 🍿 🥤 🍝 🍜 🍣 🌮 🥪 🍐".split(" ") },
   { em: "🎄", name: "Christmas", list: "🎄 🎅 🤶 ☃️ 🔔 🕯️ 🌟 🛷 🎶 🧑‍🎄 🥧 🧣 🧤 🪵 🌲 ✨".split(" ") },
   { em: "🎃", name: "Spooky fun", list: "🎃 🦇 🕸️ 🌕 🐈‍⬛ 🪦 🧹 🍂 🌰 🦴 🧛 🧟 🌑 🔦 🥀 🫖".split(" ") },
   { em: "🧑‍🚒", name: "People who help us", list: "🧑‍🚒 👮 🧑‍⚕️ 🧑‍🏫 🧑‍🍳 🧑‍🌾 👷 🧑‍🔧 🧑‍🚀 💂 🧑‍✈️ 📮 🏥 🏫 🦺 🩹".split(" ") },
@@ -654,6 +654,7 @@ function speak(text, opts = {}){
     } catch(e){ res(); }
   });
 }
+const speakMax = (text, ms = 2600, opts) => Promise.race([speak(text, opts), sleep(ms)]);
 function stopSpeech(){ try { speechSynthesis.cancel(); } catch(e){} }
 
 /* ---------- picture builders ---------- */
@@ -930,9 +931,33 @@ function drawProg(){
     return '<i class="' + (r === 1 ? "done" : r === 0 ? "miss" : i === Q.i ? "now" : "") + '">' + (r === 1 ? "⭐" : "") + "</i>";
   }).join("");
 }
+function safeEnd(){
+  try { endRound(); }
+  catch(e){
+    reportErr(e);
+    try { Q = null; save(true); } catch(_){}
+    show(S ? "home" : "login");
+  }
+}
+function reportErr(e){
+  const m = String(e && (e.message || e)) + (e && e.stack ? " @" + String(e.stack).split("\n")[1] : "");
+  try { lsSet("ns1_lasterr", new Date().toISOString() + " " + APP_VERSION + " " + m); } catch(_){}
+}
+window.addEventListener("error", ev => reportErr(ev.error || ev.message));
+window.addEventListener("unhandledrejection", ev => reportErr(ev.reason));
+// watchdog: if a question is stuck after an answer for 10s, move on
+setInterval(() => {
+  if (!Q || !Q.busy || Q.hinting){ if (Q) Q._busySince = 0; return; }
+  Q._busySince = Q._busySince || now();
+  if (now() - Q._busySince > 10000){
+    Q._busySince = 0; Q.busy = false; stopSpeech();
+    if (Q.res[Q.i] == null) Q.res[Q.i] = 0;
+    Q.i++; nextQ();
+  }
+}, 1000);
 async function nextQ(){
   if (!Q) return;
-  if (Q.i >= ROUND) return endRound();
+  if (Q.i >= ROUND) return safeEnd();
   const k = Q.skill === "mix" ? mixPick() : Q.skill;
   Q.lastSkill = k;
   const q = GEN[k](sk(S, k).lvl); q.skill = k; q.lvl = sk(S, k).lvl;
@@ -956,7 +981,7 @@ async function answer(btn){
     if (Q.tries === 0){ Q.stars++; Q.correct++; Q.res[Q.i] = 1; record(true, q); flyStar(btn); }
     else Q.res[Q.i] = 0;
     drawProg();
-    await speak(Q.tries === 0 ? pick(["Well done!","Brilliant!","Yes! Super star!","Amazing!","You got it!","Fantastic!","Great counting!"]) : pick(["Yes! That's it!","Well done, you worked it out!","Brilliant, you got there!"]));
+    await speakMax(Q.tries === 0 ? pick(["Well done!","Brilliant!","Yes! Super star!","Amazing!","You got it!","Fantastic!","Great counting!"]) : pick(["Yes! That's it!","Well done, you worked it out!","Brilliant, you got there!"]));
     await sleep(350);
     if (!Q || Q.q !== q) return;
     Q.i++; nextQ();
@@ -967,9 +992,11 @@ async function answer(btn){
   if (Q.tries === 1){
     record(false, q);
     Q.busy = true; ch.classList.add("dis");
-    await speak(pick(["Not quite.","Oops, nearly!","Good try!"]));
+    await speakMax(pick(["Not quite.","Oops, nearly!","Good try!"]));
     if (!Q || Q.q !== q) return;
+    Q.hinting = true;
     try { await q.hint(); } catch(e){}
+    if (Q) Q.hinting = false;
     if (!Q || Q.q !== q) return;
     const b = $("#stage .helpbub"); if (b) b.remove();
     Q.busy = false; ch.classList.remove("dis");
@@ -980,7 +1007,7 @@ async function answer(btn){
   Q.busy = true; ch.classList.add("dis"); Q.res[Q.i] = 0; drawProg();
   const good = $$("#choices .choice").find(b => Number(b.dataset.v) === q.ans);
   if (good) good.classList.add("reveal");
-  await speak("It's " + (q.ansSay || q.ans) + ". You'll get it next time!");
+  await speakMax("It's " + (q.ansSay || q.ans) + ". You'll get it next time!", 3500);
   await sleep(700);
   if (!Q || Q.q !== q) return;
   Q.i++; nextQ();
@@ -1145,7 +1172,7 @@ function renderFamilyTab(){
       '<input class="txt" id="codeIn" placeholder="Paste family code" style="margin-top:10px"><div class="row" style="margin-top:8px"><button class="btn sm green" id="connectCode">Connect</button><button class="btn sm purple" id="createCode">Create new code</button>' + (backend ? '<button class="btn sm ghost" id="syncBtn">🔄 Sync now</button>' : "") + "</div>" +
       "<p class='small'>This is separate from Times Tables Quest: use a different code.</p></div>" +
     '<div class="card"><h3>🔒 Parent PIN</h3><p class="small">Default is 1234.</p><button class="btn sm purple" id="changePin">Change PIN</button></div>' +
-    '<div class="card"><h3>ℹ️ About</h3><p class="small">Number Stars ' + esc(APP_VERSION) + '. Activities follow the EYFS Reception maths goals: counting and number recognition to 20, subitising to 5, comparing, one more and one less, adding and taking away within 10, number bonds to 5 and 10, doubles and sharing.</p></div>';
+    '<div class="card"><h3>ℹ️ About</h3><p class="small">Number Stars ' + esc(APP_VERSION) + '.' + (lsGet("ns1_lasterr") ? '<br><span style="color:#c0392b">Last problem: ' + esc(lsGet("ns1_lasterr")) + '</span>' : '') + '  Activities follow the EYFS Reception maths goals: counting and number recognition to 20, subitising to 5, comparing, one more and one less, adding and taking away within 10, number bonds to 5 and 10, doubles and sharing.</p></div>';
 }
 
 /* ---------- modals ---------- */
