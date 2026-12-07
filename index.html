@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Number Stars">
-<meta name="app-version" content="2026.11.27c">
+<meta name="app-version" content="2026.12.07a">
 <meta name="theme-color" content="#bfe9ff">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
@@ -357,7 +357,12 @@ const PAGES = [
   { em: "⚽", name: "Sports & play", list: "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏓 🏸 🥅 🛝 🛹 🪃 🏆 🥇 🎳 🛼".split(" ") },
   { em: "🎵", name: "Music & art", list: "🎵 🎸 🥁 🎺 🎻 🎹 🪇 🎤 🎧 🖍️ ✏️ 🖌️ 🎭 📚 📷 🔭".split(" ") },
   { em: "🏠", name: "Around the house", list: "🏠 🛁 🧼 🪥 🛏️ 🪑 🧺 🧦 👕 👟 🧢 ☂️ 🔑 🕰️ 💡 🪴".split(" ") },
-  { em: "🥞", name: "Breakfast & snacks", list: "🥞 🧇 🥐 🍞 🧀 🥚 🍯 🥛 🍿 🥤 🍝 🍜 🍣 🌮 🥪 🍐".split(" ") }
+  { em: "🥞", name: "Breakfast & snacks", list: "🥞 🧇 🥐 🍞 🧀 🥚 🍯 🥛 🍿 🥤 🍝 🍜 🍣 🌮 🥪 🍐".split(" ") },,
+  { em: "🎄", name: "Christmas", list: "🎄 🎅 🤶 ☃️ 🔔 🕯️ 🌟 🛷 🎶 🧑‍🎄 🥧 🧣 🧤 🪵 🌲 ✨".split(" ") },
+  { em: "🎃", name: "Spooky fun", list: "🎃 🦇 🕸️ 🌕 🐈‍⬛ 🪦 🧹 🍂 🌰 🦴 🧛 🧟 🌑 🔦 🥀 🫖".split(" ") },
+  { em: "🧑‍🚒", name: "People who help us", list: "🧑‍🚒 👮 🧑‍⚕️ 🧑‍🏫 🧑‍🍳 🧑‍🌾 👷 🧑‍🔧 🧑‍🚀 💂 🧑‍✈️ 📮 🏥 🏫 🦺 🩹".split(" ") },
+  { em: "🏖️", name: "Seaside", list: "🏖️ 🌴 ⛱️ 🩴 🕶️ 🪣 🏄 🚣 ⚓ 🌞 🏝️ 🪸 🛟 🏊 🤿 🛥️".split(" ") },
+  { em: "😀", name: "Happy faces", list: "😀 😄 😆 🤩 😎 🥳 😇 🤗 😜 🤠 🥰 😺 😸 🙈 🙉 🙊".split(" ") }
 ];
 const STICKERS = PAGES.flatMap(p => p.list);
 const pageOf = x => PAGES.find(p => p.list.includes(x));
